@@ -1,3 +1,11 @@
+
+
+
+
+
+<div align=center> <img src="https://sansme.oss-cn-beijing.aliyuncs.com/%E5%9B%BE%E7%89%879_compressed.png" width="1080" height="480"></div>
+
+
 # 🛠️ Image Cropper
 
 > 一个专为游戏 Mod 开发者设计的素材处理工具。
