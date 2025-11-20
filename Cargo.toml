@@ -1,5 +1,5 @@
 [package]
-name = "mod_cropper"
+name = "image_cropper"
 version = "0.1.0"
 edition = "2021"
 

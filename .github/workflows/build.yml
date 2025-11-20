@@ -1,0 +1,41 @@
+name: Build Windows Exe
+
+# 触发条件：当推送到 main 分支，或者手动点击触发时运行
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    # 指定运行环境为最新版的 Windows
+    runs-on: windows-latest
+
+    steps:
+    # 1. 拉取代码
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    # 2. 配置 Rust 环境 (使用 stable 版本)
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+
+    # 3. (可选) 使用缓存加速构建
+    - name: Rust Cache
+      uses: swatinem/rust-cache@v2
+
+    # 4. 执行构建命令 (Release 模式)
+    - name: Build Release
+      run: cargo build --release --verbose
+
+    # 5. 上传构建产物 (.exe 文件)
+    # 注意：请确保 path 中的文件名与你的 Cargo.toml 中的 package name 一致
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: image-cropper-windows # 下载压缩包的名字
+        path: target/release/image_cropper.exe # ⚠️这里需要确认你的exe实际名字
+        if-no-files-found: error
