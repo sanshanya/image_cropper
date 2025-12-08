@@ -1,526 +1,189 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mod构图助手 (Context View)</title>
-  <style>
-    :root {
-      --bg: #1e1e1e;
-      --panel: #252525;
-      --accent: #76b900;
-      --text: #ddd;
-      --border: #444;
-      --input-bg: #111;
-      --mask-opacity: 0.6;
-      /* 遮罩透明度变量 */
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mod构图助手 (Perfect Max)</title>
+    <style>
+        :root {
+            --bg: #1e1e1e;
+            --panel: #252525;
+            --accent: #76b900;
+            --accent-blue: #4da6ff;
+            --text: #ddd;
+            --border: #444;
+            --input-bg: #111;
+            --mask-opacity: 0.6;
+        }
+        * { box-sizing: border-box; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; display: flex; height: 100vh; margin: 0; overflow: hidden; user-select: none; }
+        
+        #toastContainer { position: fixed; bottom: 20px; right: 20px; width: 300px; display: flex; flex-direction: column; gap: 10px; z-index: 9999; pointer-events: none; }
+        .toast { background: #2d2d2d; color: #fff; padding: 12px 16px; border-radius: 6px; border-left: 4px solid #666; box-shadow: 0 4px 15px rgba(0,0,0,0.4); pointer-events: auto; transition: all 0.3s; opacity: 0; transform: translateX(50px); display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+        .toast.show { opacity: 1; transform: translateX(0); }
+        .toast.processing { border-color: #4da6ff; background: #222; }
+        .toast.success { border-color: #76b900; background: #253325; }
+        .toast.error { border-color: #ff5555; background: #332525; }
+        .toast-content { display: flex; flex-direction: column; gap: 2px; }
+        .toast-title { font-weight: bold; font-size: 12px; opacity: 0.8; }
+        .loader { width: 14px; height: 14px; border: 2px solid #555; border-top-color: #ddd; border-radius: 50%; animation: spin 0.8s linear infinite; display: none; }
+        .toast.processing .loader { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-    * {
-      box-sizing: border-box;
-    }
+        .sidebar { width: 280px; background: var(--panel); padding: 20px; display: flex; flex-direction: column; gap: 15px; box-shadow: 2px 0 10px rgba(0,0,0,0.5); z-index: 20; overflow-y: auto; }
+        .sidebar::-webkit-scrollbar { width: 6px; } .sidebar::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+        h2 { margin: 0 0 10px 0; color: var(--accent); border-bottom: 1px solid #444; padding-bottom: 10px; font-size: 18px; font-weight: 600; }
+        .control-group { background: #333; padding: 12px; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 12px; color: #aaa; font-weight: 500; margin-bottom: 2px; display: block;}
+        input[type="number"], select { background: var(--input-bg); border: 1px solid var(--border); color: #fff; padding: 8px; width: 100%; text-align: center; border-radius: 4px; outline: none; transition: border 0.2s; }
+        input[type="number"]:focus, select:focus { border-color: var(--accent); }
+        .row { display: flex; gap: 8px; align-items: center; }
+        button { background: #444; color: #fff; border: 1px solid #555; padding: 10px; width: 100%; cursor: pointer; border-radius: 4px; transition: all 0.2s; font-weight: bold; font-size: 13px; }
+        button:hover { background: #555; transform: translateY(-1px); }
+        button.primary { background: var(--accent); color: #111; border: none; } button.primary:hover { background: #6aa600; }
+        button.secondary { background: #4da6ff; color: #111; border: none; } button.secondary:hover { background: #3d8acc; }
+        button.settings { background: transparent; border: 1px dashed #666; color: #ccc; font-weight: normal; font-size: 12px; padding: 6px; } button.settings:hover { border-color: var(--accent); color: var(--accent); }
 
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Segoe UI', sans-serif;
-      display: flex;
-      height: 100vh;
-      margin: 0;
-      overflow: hidden;
-      user-select: none;
-    }
+        .toggle-row { display: flex; justify-content: space-between; align-items: center; height: 24px; margin-bottom: 5px; }
+        .toggle-switch { position: relative; display: inline-block; width: 36px; height: 18px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #111; transition: .3s; border-radius: 20px; border: 1px solid #555; }
+        .slider:before { position: absolute; content: ""; height: 12px; width: 12px; left: 2px; bottom: 2px; background-color: #888; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: rgba(118, 185, 0, 0.2); border-color: var(--accent); }
+        input:checked + .slider:before { transform: translateX(18px); background-color: var(--accent); }
+        .slider.blue-switch input:checked + .slider { background-color: rgba(77, 166, 255, 0.2); border-color: var(--accent-blue); }
+        input.blue-check:checked + .slider { background-color: rgba(77, 166, 255, 0.2); border-color: var(--accent-blue); }
+        input.blue-check:checked + .slider:before { background-color: var(--accent-blue); }
+        input:disabled + .slider { opacity: 0.5; cursor: not-allowed; border-color: #333; background: #222; }
+        input:disabled + .slider:before { background: #555; }
 
-    /* Toast & UI 基础样式 */
-    #toastContainer {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      width: 300px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      z-index: 9999;
-      pointer-events: none;
-    }
+        input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: #111; border-radius: 2px; outline: none; border: 1px solid #555; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; transition: transform 0.1s; }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
 
-    .toast {
-      background: #2d2d2d;
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 6px;
-      border-left: 4px solid #666;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
-      pointer-events: auto;
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      opacity: 0;
-      transform: translateX(50px);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-    }
+        .file-upload-wrapper { position: relative; width: 100%; }
+        .file-upload-wrapper input[type="file"] { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+        .file-upload-btn { display: flex; align-items: center; justify-content: center; background: #222; border: 1px solid var(--border); padding: 10px; border-radius: 4px; color: #ccc; font-size: 13px; transition: 0.2s; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-upload-wrapper:hover .file-upload-btn { border-color: #666; background: #2a2a2a; }
+        .file-upload-icon { margin-right: 6px; font-size: 16px; }
 
-    .toast.show {
-      opacity: 1;
-      transform: translateX(0);
-    }
+        .workspace { flex: 1; background: #111; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; cursor: grab; }
+        .workspace:active { cursor: grabbing; }
+        .checkerboard { background-image: linear-gradient(45deg, #1a1a1a 25%, transparent 25%), linear-gradient(-45deg, #1a1a1a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1a1a1a 75%), linear-gradient(-45deg, transparent 75%, #1a1a1a 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px; }
+        
+        #viewport { 
+            border: 2px solid var(--accent); 
+            box-shadow: 0 0 0 9999px rgba(0,0,0, var(--mask-opacity)); 
+            position: relative; 
+            transition: width 0.2s, height 0.2s; 
+            pointer-events: none; 
+            z-index: 10; 
+        }
+        #viewport.grid::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background: linear-gradient(to right, transparent 33.3%, rgba(255,255,255,0.3) 33.3%, rgba(255,255,255,0.3) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255,255,255,0.3) 66.6%, rgba(255,255,255,0.3) 66.9%, transparent 66.9%), linear-gradient(to bottom, transparent 33.3%, rgba(255,255,255,0.3) 33.3%, rgba(255,255,255,0.3) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255,255,255,0.3) 66.6%, rgba(255,255,255,0.3) 66.9%, transparent 66.9%); }
 
-    .toast.processing {
-      border-color: #4da6ff;
-      background: #222;
-    }
+        #viewport.eu-guide::before {
+            content: 'Head'; color: var(--accent-blue); font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;
+            display: flex; justify-content: center; align-items: flex-end; padding-bottom: 2px;
+            position: absolute;
+            top: 4.67%; left: 37.2%; width: 24.13%; height: 32.07%;
+            border: 2px solid var(--accent-blue);
+            box-shadow: 0 0 0 1px rgba(0,0,0,0.5);
+            background: rgba(77, 166, 255, 0.1);
+            z-index: 15; pointer-events: none;
+        }
 
-    .toast.success {
-      border-color: #76b900;
-      background: #253325;
-    }
-
-    .toast.error {
-      border-color: #ff5555;
-      background: #332525;
-    }
-
-    .toast-content {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .toast-title {
-      font-weight: bold;
-      font-size: 12px;
-      opacity: 0.8;
-    }
-
-    .loader {
-      width: 14px;
-      height: 14px;
-      border: 2px solid #555;
-      border-top-color: #ddd;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      display: none;
-    }
-
-    .toast.processing .loader {
-      display: block;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    /* 侧边栏 */
-    .sidebar {
-      width: 280px;
-      background: var(--panel);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 15px;
-      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
-      z-index: 20;
-      overflow-y: auto;
-    }
-
-    .sidebar::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    .sidebar::-webkit-scrollbar-thumb {
-      background: #444;
-      border-radius: 3px;
-    }
-
-    h2 {
-      margin: 0 0 10px 0;
-      color: var(--accent);
-      border-bottom: 1px solid #444;
-      padding-bottom: 10px;
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    .control-group {
-      background: #333;
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    label {
-      font-size: 12px;
-      color: #aaa;
-      font-weight: 500;
-      margin-bottom: 2px;
-      display: block;
-    }
-
-    input[type="number"],
-    select {
-      background: var(--input-bg);
-      border: 1px solid var(--border);
-      color: #fff;
-      padding: 8px;
-      width: 100%;
-      text-align: center;
-      border-radius: 4px;
-      outline: none;
-      transition: border 0.2s;
-    }
-
-    input[type="number"]:focus,
-    select:focus {
-      border-color: var(--accent);
-    }
-
-    .row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    button {
-      background: #444;
-      color: #fff;
-      border: 1px solid #555;
-      padding: 10px;
-      width: 100%;
-      cursor: pointer;
-      border-radius: 4px;
-      transition: all 0.2s;
-      font-weight: bold;
-      font-size: 13px;
-    }
-
-    button:hover {
-      background: #555;
-      transform: translateY(-1px);
-    }
-
-    button.primary {
-      background: var(--accent);
-      color: #111;
-      border: none;
-    }
-
-    button.primary:hover {
-      background: #6aa600;
-    }
-
-    button.secondary {
-      background: #4da6ff;
-      color: #111;
-      border: none;
-    }
-
-    button.secondary:hover {
-      background: #3d8acc;
-    }
-
-    button.settings {
-      background: transparent;
-      border: 1px dashed #666;
-      color: #ccc;
-      font-weight: normal;
-      font-size: 12px;
-      padding: 6px;
-    }
-
-    button.settings:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    /* 开关 & 滑块美化 */
-    .toggle-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      height: 24px;
-      margin-bottom: 5px;
-    }
-
-    .toggle-switch {
-      position: relative;
-      display: inline-block;
-      width: 36px;
-      height: 18px;
-    }
-
-    .toggle-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .slider {
-      position: absolute;
-      cursor: pointer;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background-color: #111;
-      transition: .3s;
-      border-radius: 20px;
-      border: 1px solid #555;
-    }
-
-    .slider:before {
-      position: absolute;
-      content: "";
-      height: 12px;
-      width: 12px;
-      left: 2px;
-      bottom: 2px;
-      background-color: #888;
-      transition: .3s;
-      border-radius: 50%;
-    }
-
-    input:checked+.slider {
-      background-color: rgba(118, 185, 0, 0.2);
-      border-color: var(--accent);
-    }
-
-    input:checked+.slider:before {
-      transform: translateX(18px);
-      background-color: var(--accent);
-    }
-
-    /* 遮罩滑块 - 修复了兼容性警告 */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 4px;
-      background: #111;
-      border-radius: 2px;
-      outline: none;
-      border: 1px solid #555;
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: var(--accent);
-      cursor: pointer;
-      transition: transform 0.1s;
-    }
-
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
-    }
-
-    /* 文件上传 */
-    .file-upload-wrapper {
-      position: relative;
-      width: 100%;
-    }
-
-    .file-upload-wrapper input[type="file"] {
-      position: absolute;
-      left: 0;
-      top: 0;
-      opacity: 0;
-      width: 100%;
-      height: 100%;
-      cursor: pointer;
-    }
-
-    .file-upload-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #222;
-      border: 1px solid var(--border);
-      padding: 10px;
-      border-radius: 4px;
-      color: #ccc;
-      font-size: 13px;
-      transition: 0.2s;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .file-upload-wrapper:hover .file-upload-btn {
-      border-color: #666;
-      background: #2a2a2a;
-    }
-
-    .file-upload-icon {
-      margin-right: 6px;
-      font-size: 16px;
-    }
-
-    /* === 核心工作区修改 === */
-    .workspace {
-      flex: 1;
-      background: #111;
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-      cursor: grab;
-    }
-
-    .workspace:active {
-      cursor: grabbing;
-    }
-
-    /* 背景纹理 */
-    .checkerboard {
-      background-image: linear-gradient(45deg, #1a1a1a 25%, transparent 25%), linear-gradient(-45deg, #1a1a1a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1a1a1a 75%), linear-gradient(-45deg, transparent 75%, #1a1a1a 75%);
-      background-size: 20px 20px;
-      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-    }
-
-    /* 视口 (Crop Box) */
-    #viewport {
-      border: 2px solid var(--accent);
-      /* 使用 RGBA 阴影变量实现半透明遮罩 */
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, var(--mask-opacity));
-      position: relative;
-      transition: width 0.2s, height 0.2s;
-      pointer-events: none;
-      z-index: 10;
-      /* 保证框在 Canvas 之上 */
-    }
-
-    #viewport.grid::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      pointer-events: none;
-      background: linear-gradient(to right, transparent 33.3%, rgba(255, 255, 255, 0.3) 33.3%, rgba(255, 255, 255, 0.3) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255, 255, 255, 0.3) 66.6%, rgba(255, 255, 255, 0.3) 66.9%, transparent 66.9%), linear-gradient(to bottom, transparent 33.3%, rgba(255, 255, 255, 0.3) 33.3%, rgba(255, 255, 255, 0.3) 33.6%, transparent 33.6%, transparent 66.6%, rgba(255, 255, 255, 0.3) 66.6%, rgba(255, 255, 255, 0.3) 66.9%, transparent 66.9%);
-    }
-
-    /* Canvas 现在铺满全屏 */
-    canvas {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 5;
-    }
-
-    .zoom-control {
-      position: absolute;
-      bottom: 20px;
-      right: 20px;
-      background: rgba(0, 0, 0, 0.7);
-      padding: 6px 12px;
-      border-radius: 20px;
-      color: #aaa;
-      font-size: 12px;
-      pointer-events: none;
-      z-index: 20;
-    }
-
-    #zoomVal {
-      color: #fff;
-      font-weight: bold;
-    }
-  </style>
+        canvas { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; }
+        .zoom-control { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 20px; color: #aaa; font-size: 12px; pointer-events: none; z-index: 20; }
+        #zoomVal { color: #fff; font-weight: bold; }
+    </style>
 </head>
-
 <body>
 
-  <div id="toastContainer"></div>
+<div id="toastContainer"></div>
 
-  <div class="sidebar">
+<div class="sidebar">
     <h2>Mod构图助手</h2>
-
+    
     <div class="control-group" style="border-color: #555;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label style="color: #ddd; margin:0;">运行环境</label>
-        <div id="pathStatus" style="font-size:10px; color:#666;">自动识别中</div>
-      </div>
-      <button class="settings" onclick="selectNvttPath()">⚙️ 指定 nvcompress.exe 路径</button>
-    </div>
-
-    <div class="control-group">
-      <label>1. 目标分辨率</label>
-      <div class="row">
-        <input type="number" id="targetW" value="512"><span>x</span><input type="number" id="targetH" value="512">
-      </div>
-      <div class="row">
-        <button onclick="setPreset(64)">64</button><button onclick="setPreset(512)">512</button><button
-          onclick="setPreset(1024)">1k</button><button onclick="setPreset(2048)">2k</button>
-      </div>
-    </div>
-
-    <div class="control-group">
-      <div class="toggle-row">
-        <label for="gridToggle" style="margin:0; cursor:pointer; color:#ccc;">2. 辅助功能</label>
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:10px; color:#888;">九宫格</span>
-          <label class="toggle-switch">
-            <input type="checkbox" id="gridToggle" onchange="toggleGrid()">
-            <span class="slider"></span>
-          </label>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="color: #ddd; margin:0;">运行环境</label>
+            <div id="pathStatus" style="font-size:10px; color:#666;">自动识别中</div>
         </div>
-      </div>
-      <!-- 遮罩浓度调节 -->
-      <div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-          <label style="font-size:10px;">遮罩浓度 (Context)</label>
-          <span id="opacityVal" style="font-size:10px; color:#888;">60%</span>
-        </div>
-        <input type="range" id="maskSlider" min="0" max="1" step="0.05" value="0.6" oninput="updateMaskOpacity()">
-      </div>
+        <button class="settings" onclick="selectNvttPath()">⚙️ 指定 nvcompress.exe 路径</button>
     </div>
 
     <div class="control-group">
-      <label>3. 导入素材</label>
-      <div class="file-upload-wrapper">
-        <div class="file-upload-btn" id="fileLabel">
-          <span class="file-upload-icon">📂</span> <span id="fileNameText">点击选择图片...</span>
+        <label>1. 目标分辨率</label>
+        <div class="row">
+            <input type="number" id="targetW" value="512"><span>x</span><input type="number" id="targetH" value="512">
         </div>
-        <input type="file" id="uploadInput" accept="image/*">
-      </div>
+        <div class="row">
+            <button onclick="setPreset(64)">64</button><button onclick="setPreset(512)">512</button><button onclick="setPreset(1024)">1k</button><button onclick="setPreset(2048)">2k</button>
+        </div>
     </div>
 
     <div class="control-group">
-      <label>4. 导出 DDS (NV流水线)</label>
-      <select id="ddsFormat">
-        <option value="bc7">BC7 (最佳质量)</option>
-        <option value="bc3">BC3 (透明)</option>
-        <option value="bc1">BC1 (无透明)</option>
-      </select>
-      <button class="primary" onclick="processImage()">生成 DDS (无阻塞)</button>
+        <label>2. 辅助功能</label>
+        <div class="toggle-row">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:11px; color:#aaa;">九宫格</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" id="gridToggle" onchange="toggleGrid()">
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="toggle-row">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:11px; color:#4da6ff;">EU头像框 (仅1:1)</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" class="blue-check" id="euToggle" onchange="toggleEuGuide()">
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div style="margin-top:5px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                <label style="font-size:10px;">遮罩浓度</label>
+                <span id="opacityVal" style="font-size:10px; color:#888;">60%</span>
+            </div>
+            <input type="range" id="maskSlider" min="0" max="1" step="0.05" value="0.6" oninput="updateMaskOpacity()">
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>3. 导入素材</label>
+        <div class="file-upload-wrapper">
+            <div class="file-upload-btn" id="fileLabel">
+                <span class="file-upload-icon">📂</span> <span id="fileNameText">点击选择图片...</span>
+            </div>
+            <input type="file" id="uploadInput" accept="image/*">
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>4. 导出 DDS (NV流水线)</label>
+        <select id="ddsFormat">
+            <option value="bc7">BC7 (最佳质量)</option>
+            <option value="bc3">BC3 (透明)</option>
+            <option value="bc1">BC1 (无透明)</option>
+        </select>
+        <button class="primary" onclick="processImage()">生成 DDS (MAX 无损模式)</button>
     </div>
 
     <div class="control-group" style="border-color: var(--accent);">
-      <label style="color: var(--accent);">5. 对照组 (PNG)</label>
-      <button class="secondary" onclick="downloadMaxPng()">仅导出 PNG (Max)</button>
+        <label style="color: var(--accent);">5. 对照组 (PNG)</label>
+        <button class="secondary" onclick="downloadMaxPng()">仅导出 PNG (Max)</button>
     </div>
-  </div>
+</div>
 
-  <div class="workspace checkerboard" id="workspace">
+<div class="workspace checkerboard" id="workspace">
     <canvas id="mainCanvas"></canvas>
     <div id="viewport"></div>
     <div class="zoom-control">视口缩放: <span id="zoomVal">100%</span></div>
-  </div>
+</div>
 
-  <script>
+<script>
     const canvas = document.getElementById('mainCanvas');
     const ctx = canvas.getContext('2d');
     const viewport = document.getElementById('viewport');
@@ -534,177 +197,235 @@
     let isDragging = false; let lastMouse = { x: 0, y: 0 };
 
     function addTask(title) {
-      const toast = document.createElement('div');
-      toast.className = 'toast processing';
-      toast.innerHTML = `<div class="toast-content"><div class="toast-title">${title}</div><div class="toast-msg">处理中...</div></div><div class="loader"></div>`;
-      toastContainer.appendChild(toast);
-      requestAnimationFrame(() => toast.classList.add('show'));
-      return {
-        element: toast,
-        success: (msg) => {
-          toast.classList.remove('processing'); toast.classList.add('success');
-          toast.querySelector('.loader').style.display = 'none';
-          toast.querySelector('.toast-msg').innerText = msg || "已完成";
-          setTimeout(() => removeToast(toast), 3000);
-        },
-        error: (msg) => {
-          toast.classList.remove('processing'); toast.classList.add('error');
-          toast.querySelector('.loader').style.display = 'none';
-          toast.querySelector('.toast-msg').innerText = msg || "失败";
-          setTimeout(() => removeToast(toast), 5000);
-        }
-      };
+        const toast = document.createElement('div');
+        toast.className = 'toast processing';
+        toast.innerHTML = `<div class="toast-content"><div class="toast-title">${title}</div><div class="toast-msg">处理中...</div></div><div class="loader"></div>`;
+        toastContainer.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        return {
+            element: toast,
+            success: (msg) => {
+                toast.classList.remove('processing'); toast.classList.add('success');
+                toast.querySelector('.loader').style.display = 'none';
+                toast.querySelector('.toast-msg').innerText = msg || "已完成";
+                setTimeout(() => removeToast(toast), 3000);
+            },
+            error: (msg) => {
+                toast.classList.remove('processing'); toast.classList.add('error');
+                toast.querySelector('.loader').style.display = 'none';
+                toast.querySelector('.toast-msg').innerText = msg || "失败";
+                setTimeout(() => removeToast(toast), 5000);
+            }
+        };
     }
-    function removeToast(el) { el.classList.remove('show'); setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 300); }
+    function removeToast(el) { el.classList.remove('show'); setTimeout(() => { if(el.parentNode) el.parentNode.removeChild(el); }, 300); }
 
     function init() {
-      updateViewportSize();
-      window.addEventListener('resize', autoFitViewport);
-      requestAnimationFrame(renderLoop);
-      document.getElementById('targetW').addEventListener('input', updateViewportSize);
-      document.getElementById('targetH').addEventListener('input', updateViewportSize);
+        updateViewportSize();
+        window.addEventListener('resize', autoFitViewport);
+        requestAnimationFrame(renderLoop);
+        document.getElementById('targetW').addEventListener('input', updateViewportSize);
+        document.getElementById('targetH').addEventListener('input', updateViewportSize);
+        checkAspectRatio(); 
     }
 
     function setPreset(size) { document.getElementById('targetW').value = size; document.getElementById('targetH').value = size; updateViewportSize(); }
 
     function updateViewportSize() {
-      config.w = parseInt(document.getElementById('targetW').value) || 512;
-      config.h = parseInt(document.getElementById('targetH').value) || 512;
-      viewport.style.width = config.w + 'px'; viewport.style.height = config.h + 'px';
-      autoFitViewport();
+        config.w = parseInt(document.getElementById('targetW').value) || 512;
+        config.h = parseInt(document.getElementById('targetH').value) || 512;
+        viewport.style.width = config.w + 'px'; viewport.style.height = config.h + 'px';
+        checkAspectRatio();
+        autoFitViewport();
+    }
+    
+    function checkAspectRatio() {
+        const euToggle = document.getElementById('euToggle');
+        if (config.w !== config.h) {
+            euToggle.checked = false; euToggle.disabled = true; viewport.classList.remove('eu-guide');
+            euToggle.parentElement.previousElementSibling.querySelector('span').style.color = '#555';
+        } else {
+            euToggle.disabled = false;
+            euToggle.parentElement.previousElementSibling.querySelector('span').style.color = '#4da6ff';
+        }
     }
 
     function autoFitViewport() {
-      const padding = 80;
-      const scale = Math.min((workspace.clientWidth - padding) / config.w, (workspace.clientHeight - padding) / config.h);
-      view.viewportZoom = scale > 1 ? 1 : scale;
-      viewport.style.transform = `scale(${view.viewportZoom})`;
-      document.getElementById('zoomVal').innerText = Math.round(view.viewportZoom * 100) + '%';
-      draw();
+        const padding = 80;
+        const scale = Math.min((workspace.clientWidth - padding)/config.w, (workspace.clientHeight - padding)/config.h);
+        view.viewportZoom = scale > 1 ? 1 : scale;
+        viewport.style.transform = `scale(${view.viewportZoom})`;
+        document.getElementById('zoomVal').innerText = Math.round(view.viewportZoom * 100) + '%';
+        draw();
     }
 
     function toggleGrid() { document.getElementById('gridToggle').checked ? viewport.classList.add('grid') : viewport.classList.remove('grid'); }
-
+    function toggleEuGuide() { document.getElementById('euToggle').checked ? viewport.classList.add('eu-guide') : viewport.classList.remove('eu-guide'); }
     function updateMaskOpacity() {
-      const val = document.getElementById('maskSlider').value;
-      document.documentElement.style.setProperty('--mask-opacity', val);
-      document.getElementById('opacityVal').innerText = Math.round(val * 100) + '%';
+        const val = document.getElementById('maskSlider').value;
+        document.documentElement.style.setProperty('--mask-opacity', val);
+        document.getElementById('opacityVal').innerText = Math.round(val * 100) + '%';
     }
 
     document.getElementById('uploadInput').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file) return;
-      document.getElementById('fileNameText').innerText = file.name;
-      document.getElementById('fileLabel').style.color = "#fff";
-      document.getElementById('fileLabel').style.borderColor = "#76b900";
-      const reader = new FileReader();
-      reader.onload = evt => {
-        img = new Image();
-        img.onload = () => {
-          imgLoaded = true; view.x = 0; view.y = 0;
-          view.scale = Math.max(config.w / img.width, config.h / img.height);
-          draw();
-          addTask("图片加载").success(`${img.width}x${img.height}`);
+        const file = e.target.files[0];
+        if(!file) return;
+        document.getElementById('fileNameText').innerText = file.name;
+        document.getElementById('fileLabel').style.color = "#fff";
+        document.getElementById('fileLabel').style.borderColor = "#76b900";
+        const reader = new FileReader();
+        reader.onload = evt => {
+            img = new Image();
+            img.onload = () => {
+                imgLoaded = true; view.x = 0; view.y = 0;
+                view.scale = Math.max(config.w/img.width, config.h/img.height);
+                draw();
+                addTask("图片加载").success(`${img.width}x${img.height}`);
+            };
+            img.src = evt.target.result;
         };
-        img.src = evt.target.result;
-      };
-      reader.readAsDataURL(file);
+        reader.readAsDataURL(file);
     });
 
-    function renderLoop() { if (isDragging) draw(); requestAnimationFrame(renderLoop); }
+    function renderLoop() { if(isDragging) draw(); requestAnimationFrame(renderLoop); }
 
     function draw() {
-      if (!imgLoaded) return;
-      canvas.width = workspace.clientWidth;
-      canvas.height = workspace.clientHeight;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.scale(view.viewportZoom, view.viewportZoom);
-      ctx.translate(view.x, view.y);
-      ctx.scale(view.scale, view.scale);
-      ctx.drawImage(img, -img.width / 2, -img.height / 2);
-      ctx.restore();
+        if(!imgLoaded) return;
+        canvas.width = workspace.clientWidth; canvas.height = workspace.clientHeight;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(canvas.width/2, canvas.height/2);
+        ctx.scale(view.viewportZoom, view.viewportZoom);
+        ctx.translate(view.x, view.y); ctx.scale(view.scale, view.scale);
+        ctx.drawImage(img, -img.width/2, -img.height/2);
+        ctx.restore();
     }
 
-    workspace.addEventListener('mousedown', e => { if (imgLoaded) { isDragging = true; lastMouse = { x: e.clientX, y: e.clientY }; } });
+    workspace.addEventListener('mousedown', e => { if(imgLoaded) { isDragging = true; lastMouse = {x:e.clientX, y:e.clientY}; } });
     window.addEventListener('mouseup', () => isDragging = false);
-    window.addEventListener('mousemove', e => { if (isDragging) { view.x += (e.clientX - lastMouse.x) / view.viewportZoom; view.y += (e.clientY - lastMouse.y) / view.viewportZoom; lastMouse = { x: e.clientX, y: e.clientY }; draw(); } });
-    workspace.addEventListener('wheel', e => { e.preventDefault(); if (imgLoaded) { view.scale *= (e.deltaY < 0 ? 1.1 : 0.9); draw(); } });
+    window.addEventListener('mousemove', e => { if(isDragging) { view.x += (e.clientX-lastMouse.x)/view.viewportZoom; view.y += (e.clientY-lastMouse.y)/view.viewportZoom; lastMouse = {x:e.clientX, y:e.clientY}; draw(); } });
+    workspace.addEventListener('wheel', e => { e.preventDefault(); if(imgLoaded) { view.scale *= (e.deltaY<0 ? 1.1 : 0.9); draw(); } });
 
+    // === 核心修复逻辑：完美 Max 算法 (投影法) ===
     async function processImage() {
-      if (!imgLoaded) return addTask("系统提示").error("请先导入图片");
-      const task = addTask("DDS 生成任务");
-      setTimeout(() => {
-        const multiplier = 1 / view.scale;
-        let sendW = Math.round(config.w * multiplier); let sendH = Math.round(config.h * multiplier);
-        const MAX = 8192; if (sendW > MAX || sendH > MAX) { const r = Math.min(MAX / sendW, MAX / sendH); sendW = Math.round(sendW * r); sendH = Math.round(sendH * r); }
+        if(!imgLoaded) return addTask("系统提示").error("请先导入图片");
+        const task = addTask("DDS 生成任务");
+        setTimeout(() => {
+            // 1. 计算缩放比：我们需要画布多大，才能让图片保持原始尺寸 (1.0)？
+            // 答：画布需要是 目标框 * (1 / 缩放)
+            // 比如：图片缩小到 0.5 才放进框里，那反过来，框需要放大 2.0 倍才能装下原始图片。
+            const ratio = 1 / view.scale;
+            
+            // 2. 确定精准的画布尺寸 (使用 round 避免小数导致的绿边)
+            let sendW = Math.round(config.w * ratio);
+            let sendH = Math.round(config.h * ratio);
+            
+            // 安全限制 (防止生成 30000x30000 的图炸内存)
+            const MAX_DIM = 8192;
+            if (sendW > MAX_DIM || sendH > MAX_DIM) {
+                // 如果超出，等比缩回到安全范围。
+                // 此时虽然不再是绝对的 Max，但对于 8K+ 的图来说已经足够清晰
+                const r = Math.min(MAX_DIM / sendW, MAX_DIM / sendH);
+                sendW = Math.round(sendW * r);
+                sendH = Math.round(sendH * r);
+            }
 
-        const offCanvas = document.createElement('canvas'); offCanvas.width = sendW; offCanvas.height = sendH;
-        const offCtx = offCanvas.getContext('2d');
-        offCtx.translate(sendW / 2, sendH / 2); offCtx.translate(view.x * multiplier, view.y * multiplier);
-        const s = view.scale * (sendW / config.w); offCtx.scale(s, s);
-        offCtx.imageSmoothingEnabled = false;
-        offCtx.drawImage(img, -img.width / 2, -img.height / 2);
-
-        offCanvas.toBlob(async (blob) => {
-          const formData = new FormData();
-          formData.append('file', blob, 'source.png');
-          formData.append('format', document.getElementById('ddsFormat').value);
-          formData.append('target_w', config.w);
-          formData.append('target_h', config.h);
-          try {
-            const res = await fetch('/process', { method: 'POST', body: formData });
-            if (res.ok) {
-              const blob = await res.blob();
-              const url = window.URL.createObjectURL(blob);
-              const a = document.createElement('a'); a.href = url;
-              const disposition = res.headers.get('Content-Disposition');
-              let filename = `mod_asset_${Date.now()}.dds`;
-              if (disposition && disposition.includes('filename=')) { filename = disposition.split('filename=')[1].replace(/"/g, ''); }
-              a.download = filename; document.body.appendChild(a); a.click();
-              window.URL.revokeObjectURL(url); a.remove();
-              task.success("下载已开始");
-            } else { const errText = await res.text(); task.error(errText || "服务器错误"); }
-          } catch (e) { task.error("网络错误"); }
-        }, 'image/png');
-      }, 10);
+            const offCanvas = document.createElement('canvas'); 
+            offCanvas.width = sendW; 
+            offCanvas.height = sendH;
+            const offCtx = offCanvas.getContext('2d');
+            
+            // 3. 坐标投影 (核心修复)
+            // 移动到画布中心
+            offCtx.translate(sendW/2, sendH/2);
+            
+            // 应用平移：view.x 是屏幕上的位移，在放大的画布上，位移也要按比例放大
+            // 这里我们需要乘以 (sendW / config.w) 来确保比例一致
+            const scaleFactor = sendW / config.w;
+            offCtx.translate(view.x * scaleFactor, view.y * scaleFactor);
+            
+            // 应用缩放：
+            // 我们希望图片保持原始比例 1.0 (如果没触发 MAX_DIM 限制)
+            // 在 draw() 里，总缩放是 view.scale
+            // 在这里，画布本身放大了 1/view.scale 倍
+            // 所以 view.scale * (1/view.scale) = 1.0。
+            // 逻辑闭环：直接计算最终缩放率
+            const finalScale = view.scale * scaleFactor;
+            offCtx.scale(finalScale, finalScale);
+            
+            // 关闭平滑 (传送原始像素)
+            offCtx.imageSmoothingEnabled = false;
+            
+            offCtx.drawImage(img, -img.width/2, -img.height/2);
+            
+            offCanvas.toBlob(async (blob) => {
+                const formData = new FormData();
+                formData.append('file', blob, 'source.png');
+                formData.append('format', document.getElementById('ddsFormat').value);
+                formData.append('target_w', config.w);
+                formData.append('target_h', config.h);
+                try {
+                    const res = await fetch('/process', { method: 'POST', body: formData });
+                    if(res.ok) {
+                        const blob = await res.blob();
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a'); a.href = url;
+                        const disposition = res.headers.get('Content-Disposition');
+                        let filename = `mod_asset_${Date.now()}.dds`;
+                        if (disposition && disposition.includes('filename=')) { filename = disposition.split('filename=')[1].replace(/"/g, ''); }
+                        a.download = filename; document.body.appendChild(a); a.click();
+                        window.URL.revokeObjectURL(url); a.remove();
+                        task.success("下载已开始");
+                    } else { const errText = await res.text(); task.error(errText || "服务器错误"); }
+                } catch(e) { task.error("网络错误"); }
+            }, 'image/png');
+        }, 10);
     }
 
     async function selectNvttPath() {
-      const task = addTask("设置环境");
-      const btn = document.querySelector('button.settings');
-      btn.disabled = true;
-      try {
-        const res = await fetch('/set-nvtt', { method: 'POST' });
-        const j = await res.json();
-        if (j.success) {
-          document.getElementById('pathStatus').innerText = "已绑定: " + j.path;
-          document.getElementById('pathStatus').style.color = "#76b900";
-          task.success("路径已更新");
-        } else { task.error(j.error); }
-      } catch (e) { task.error("连接失败"); }
-      finally { btn.disabled = false; }
+        const task = addTask("设置环境");
+        const btn = document.querySelector('button.settings');
+        btn.disabled = true;
+        try {
+            const res = await fetch('/set-nvtt', { method: 'POST' });
+            const j = await res.json();
+            if(j.success) {
+                document.getElementById('pathStatus').innerText = "已绑定: " + j.path;
+                document.getElementById('pathStatus').style.color = "#76b900";
+                task.success("路径已更新");
+            } else { task.error(j.error); }
+        } catch(e) { task.error("连接失败"); }
+        finally { btn.disabled = false; }
     }
 
     function downloadMaxPng() {
-      if (!imgLoaded) return addTask("系统提示").error("无图片");
-      const task = addTask("PNG 导出");
-      setTimeout(() => {
-        const m = 1 / view.scale;
-        const w = Math.round(config.w * m), h = Math.round(config.h * m);
-        const c = document.createElement('canvas'); c.width = w; c.height = h;
-        const x = c.getContext('2d');
-        x.translate(w / 2, h / 2); x.translate(view.x * m, view.y * m); x.scale(view.scale * m, view.scale * m);
-        x.imageSmoothingEnabled = false;
-        x.drawImage(img, -img.width / 2, -img.height / 2);
-        const a = document.createElement('a');
-        a.download = `Max_${w}x${h}.png`; a.href = c.toDataURL(); a.click();
-        task.success(`完成: ${w}x${h}`);
-      }, 10);
+        if(!imgLoaded) return addTask("系统提示").error("无图片");
+        const task = addTask("PNG 导出");
+        setTimeout(() => {
+            // PNG 导出逻辑与 processImage 保持完全一致 (复用算法)
+            const ratio = 1 / view.scale;
+            let sendW = Math.round(config.w * ratio);
+            let sendH = Math.round(config.h * ratio);
+            
+            const offCanvas = document.createElement('canvas'); 
+            offCanvas.width = sendW; offCanvas.height = sendH;
+            const offCtx = offCanvas.getContext('2d');
+            
+            offCtx.translate(sendW/2, sendH/2);
+            const scaleFactor = sendW / config.w;
+            offCtx.translate(view.x * scaleFactor, view.y * scaleFactor);
+            const finalScale = view.scale * scaleFactor;
+            offCtx.scale(finalScale, finalScale);
+            
+            offCtx.imageSmoothingEnabled = false;
+            offCtx.drawImage(img, -img.width/2, -img.height/2);
+            
+            const a = document.createElement('a');
+            a.download = `Max_${sendW}x${sendH}.png`; a.href = offCanvas.toDataURL(); a.click();
+            task.success(`完成: ${sendW}x${sendH}`);
+        }, 10);
     }
     init();
-  </script>
+</script>
 </body>
-
 </html>
